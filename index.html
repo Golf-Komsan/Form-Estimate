@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ฟอร์มประมาณการ">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1a237e">
+<title>ฟอร์มประมาณการ</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100vh;overflow:hidden;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,'Sarabun','Tahoma',sans-serif;background:#d8daf0;
+     -webkit-user-select:none;user-select:none}
+
+/* ── App shell ───────────────────────────────────────── */
+.app{display:flex;flex-direction:column;height:100vh;background:#fff;
+     max-width:1200px;margin:0 auto}
+
+/* ── Title bar ───────────────────────────────────────── */
+.hdr{background:linear-gradient(135deg,#1a237e,#3949ab);color:#fff;
+     text-align:center;padding:9px 12px;font-size:15px;font-weight:700;
+     letter-spacing:.5px;flex-shrink:0;display:flex;align-items:center;
+     justify-content:center;gap:8px}
+.hdr small{font-size:11px;font-weight:400;opacity:.75}
+
+/* ── Category header ─────────────────────────────────── */
+.cats{display:flex;gap:6px;padding:7px 9px;background:#f0f2ff;
+      border-bottom:2px solid #3949ab;flex-shrink:0}
+.cat{flex:1;border:1.5px solid #9fa8da;border-radius:7px;
+     background:#fff;padding:5px 8px}
+.cat-ttl{font-weight:700;font-size:12px;color:#1a237e;
+          display:flex;align-items:center;gap:6px;
+          padding-bottom:4px;margin-bottom:4px;
+          border-bottom:1px solid #e8eaf6}
+.cat-ttl span{white-space:nowrap}
+.cat-ttl input{flex:1;min-width:0;border:none;border-bottom:1px dashed #aaa;
+                outline:none;font-size:11px;font-family:inherit;
+                color:#333;background:transparent;
+                -webkit-user-select:auto;user-select:auto}
+.cat-cbs{display:flex;gap:8px}
+.cbl{display:flex;align-items:center;gap:4px;font-size:11px;cursor:pointer}
+.cbl input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#1a237e}
+
+/* ── Toolbar ─────────────────────────────────────────── */
+.tbar{display:flex;align-items:center;gap:5px;padding:6px 9px;
+      background:#283593;flex-shrink:0;flex-wrap:wrap}
+.tsep{width:1px;height:22px;background:rgba(255,255,255,.2);margin:0 1px}
+.tlbl{color:rgba(255,255,255,.65);font-size:10px;white-space:nowrap}
+.tbtn{padding:4px 9px;border:1.5px solid rgba(255,255,255,.35);border-radius:5px;
+       background:transparent;color:#fff;font-size:11px;font-family:inherit;
+       cursor:pointer;transition:.15s;white-space:nowrap}
+.tbtn.on{background:rgba(243,156,18,.85);border-color:#f39c12}
+.tbtn:active{opacity:.75}
+.cdot{width:21px;height:21px;border-radius:50%;
+       border:2.5px solid rgba(255,255,255,.35);cursor:pointer;flex-shrink:0;
+       transition:border-color .15s}
+.cdot.on{border-color:#f39c12;box-shadow:0 0 5px rgba(243,156,18,.9)}
+.szr{width:60px;accent-color:#f39c12;vertical-align:middle}
+.szpv{background:#fff;border-radius:50%;display:inline-block;
+       transition:width .1s,height .1s;vertical-align:middle}
+
+/* ── Table area ──────────────────────────────────────── */
+.tarea{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+
+table{border-collapse:collapse;width:100%;min-width:840px}
+thead th{position:sticky;top:0;z-index:20;
+          background:#283593;color:#fff;padding:6px 4px;
+          font-size:11px;font-weight:600;text-align:center;
+          border:1px solid #3f51b5;white-space:nowrap}
+td{border:1px solid #b0bec5;padding:0;height:54px;vertical-align:top}
+
+/* Row alternating colours */
+.ra td{background:#eceefc}
+.rb td{background:#fff}
+.rck td{background:#e8f5e9!important}
+
+/* Column widths */
+.tdc{width:32px;min-width:32px;text-align:center;vertical-align:middle}
+.tds{width:140px;min-width:140px}
+.tdd{min-width:240px}
+.tdv{width:105px;min-width:95px}
+
+/* Row checkbox */
+.rc{width:19px;height:19px;cursor:pointer;accent-color:#1a237e}
+
+/* ── Canvas wrapper ──────────────────────────────────── */
+.cw{position:relative;width:100%;height:54px;overflow:hidden}
+.cw canvas{display:block;position:absolute;top:0;left:0;
+            width:100%;height:100%;
+            touch-action:none;cursor:crosshair}
+/* Clear-cell button */
+.cclr{position:absolute;top:2px;right:2px;width:17px;height:17px;
+       background:rgba(200,0,0,.12);border:none;border-radius:3px;
+       font-size:9px;color:#c00;cursor:pointer;z-index:6;
+       display:none;align-items:center;justify-content:center;line-height:1}
+.cw:hover .cclr,.cw.dirty .cclr{display:flex}
+
+/* ── Print styles ────────────────────────────────────── */
+@media print{
+  .hdr small,.tbar,.cclr{display:none!important}
+  .app{box-shadow:none;max-width:none}
+  .tarea{overflow:visible;flex:none}
+  body,html{overflow:visible;height:auto}
+  .app{height:auto}
+  .cats{break-inside:avoid}
+  tr{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Title -->
+  <div class="hdr">
+    📋 ฟอร์มประมาณการ
+    <small>| ใช้ Apple Pencil เพื่อเขียนในตาราง</small>
+  </div>
+
+  <!-- Category checkboxes (header section) -->
+  <div class="cats">
+    <div class="cat">
+      <div class="cat-ttl">
+        <span>☐ แรงสูง</span>
+        <input type="text" placeholder="ระบุ...">
+      </div>
+      <div class="cat-cbs">
+        <label class="cbl"><input type="checkbox"> ก่อสร้าง</label>
+        <label class="cbl"><input type="checkbox"> รื้อถอน</label>
+      </div>
+    </div>
+    <div class="cat">
+      <div class="cat-ttl">
+        <span>☐ หม้อแปลง</span>
+        <input type="text" placeholder="ระบุ...">
+      </div>
+      <div class="cat-cbs">
+        <label class="cbl"><input type="checkbox"> ก่อสร้าง</label>
+        <label class="cbl"><input type="checkbox"> รื้อถอน</label>
+      </div>
+    </div>
+    <div class="cat">
+      <div class="cat-ttl">
+        <span>☐ แรงต่ำ</span>
+        <input type="text" placeholder="ระบุ...">
+      </div>
+      <div class="cat-cbs">
+        <label class="cbl"><input type="checkbox"> ก่อสร้าง</label>
+        <label class="cbl"><input type="checkbox"> รื้อถอน</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="tbar">
+    <span class="tlbl">เครื่องมือ</span>
+    <button class="tbtn on" id="bPen"   onclick="setTool('pen')">✏️ ปากกา</button>
+    <button class="tbtn"    id="bErase" onclick="setTool('erase')">⬜ ยางลบ</button>
+
+    <div class="tsep"></div>
+    <span class="tlbl">สี</span>
+    <div class="cdot on" style="background:#111"     data-c="#111"     onclick="setClr(this)"></div>
+    <div class="cdot"    style="background:#1565c0"  data-c="#1565c0"  onclick="setClr(this)"></div>
+    <div class="cdot"    style="background:#c62828"  data-c="#c62828"  onclick="setClr(this)"></div>
+    <div class="cdot"    style="background:#2e7d32"  data-c="#2e7d32"  onclick="setClr(this)"></div>
+
+    <div class="tsep"></div>
+    <span class="tlbl">ขนาด</span>
+    <input type="range" class="szr" id="szSlider" min="1" max="8" value="2"
+           oninput="setSize(+this.value)">
+    <div id="szpv" class="szpv" style="width:5px;height:5px"></div>
+
+    <div class="tsep"></div>
+    <button class="tbtn" onclick="undoLast()">↩ เลิกทำ</button>
+    <button class="tbtn" id="bFg" onclick="toggleFinger()">👆 นิ้วมือ</button>
+    <button class="tbtn" onclick="addRows()">➕ เพิ่มแถว</button>
+
+    <div class="tsep"></div>
+    <button class="tbtn" style="border-color:rgba(255,130,130,.6);color:#ff9090"
+            onclick="clearAll()">🗑 ล้างทั้งหมด</button>
+    <button class="tbtn" onclick="window.print()">🖨 พิมพ์</button>
+  </div>
+
+  <!-- Table -->
+  <div class="tarea" id="tarea">
+    <table>
+      <thead>
+        <tr>
+          <th class="tdc" style="width:32px" title="เลือกแถว">✓</th>
+          <th class="tds" style="width:140px">ชุด SET / พัสดุ</th>
+          <th class="tdd">รายละเอียด</th>
+          <th class="tdv" style="width:105px">ก่อสร้าง</th>
+          <th class="tdv" style="width:105px">รื้อถอน</th>
+          <th class="tdv" style="width:105px">นำกลับมาใช้</th>
+        </tr>
+      </thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+</div><!-- .app -->
+
+<script>
+// ================================================================
+//  STATE
+// ================================================================
+const S = { tool:'pen', color:'#111', size:2, finger:false };
+
+// Per-canvas undo stack: Map<canvas, imageData[]>
+const stacks = new Map();
+
+// Currently drawing
+let drawing = false, dCv = null, dCtx = null;
+let lx = 0, ly = 0;
+let lastCv = null;      // last canvas the user touched (for global undo)
+
+// ================================================================
+//  TOOLBAR CONTROLS
+// ================================================================
+function setTool(t) {
+  S.tool = t;
+  document.getElementById('bPen').classList.toggle('on', t === 'pen');
+  document.getElementById('bErase').classList.toggle('on', t === 'erase');
+}
+
+function setClr(el) {
+  S.color = el.dataset.c;
+  if (S.tool === 'erase') setTool('pen');
+  document.querySelectorAll('.cdot').forEach(d => d.classList.remove('on'));
+  el.classList.add('on');
+}
+
+function setSize(v) {
+  S.size = v;
+  const px = Math.max(3, v * 2.6);
+  const el = document.getElementById('szpv');
+  el.style.width = px + 'px';
+  el.style.height = px + 'px';
+}
+
+function toggleFinger() {
+  S.finger = !S.finger;
+  document.getElementById('bFg').classList.toggle('on', S.finger);
+}
+
+// ================================================================
+//  UNDO
+// ================================================================
+function saveUndo(cv) {
+  const ctx = cv.getContext('2d');
+  const st  = stacks.get(cv);
+  if (!st) return;
+  st.push(ctx.getImageData(0, 0, cv.width, cv.height));
+  if (st.length > 20) st.shift();
+}
+
+function undoLast() {
+  if (!lastCv) return;
+  const st = stacks.get(lastCv);
+  if (!st || st.length <= 1) return;
+  st.pop();
+  lastCv.getContext('2d').putImageData(st[st.length - 1], 0, 0);
+  markDirty(lastCv);
+}
+
+// ================================================================
+//  CANVAS LIFECYCLE
+// ================================================================
+function initCv(cv) {
+  const dpr = window.devicePixelRatio || 2;
+  const r   = cv.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+
+  cv.width  = Math.round(r.width  * dpr);
+  cv.height = Math.round(r.height * dpr);
+
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.lineCap  = 'round';
+  ctx.lineJoin = 'round';
+
+  if (cv.dataset.t === 'set') drawSetGrid(ctx, r.width, r.height);
+
+  // Initialise undo stack with blank state
+  stacks.set(cv, [ctx.getImageData(0, 0, cv.width, cv.height)]);
+  cv.dataset.ok = '1';
+}
+
+function getCtx(cv) {
+  if (cv.dataset.ok !== '1') initCv(cv);
+  return cv.getContext('2d');
+}
+
+/** Draw faint sub-cell dividers inside the SET/พัสดุ column (10 cells) */
+function drawSetGrid(ctx, w, h) {
+  ctx.save();
+  for (let i = 1; i < 10; i++) {
+    const x = w * i / 10;
+    ctx.strokeStyle = (i === 5) ? '#e57373' : '#c5cae9';
+    ctx.lineWidth   = (i === 5) ? 1 : 0.5;
+    ctx.beginPath();
+    ctx.moveTo(x, 3);
+    ctx.lineTo(x, h - 3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function clearCv(cv) {
+  const dpr = window.devicePixelRatio || 2;
+  // Reset canvas (clears pixels AND transform)
+  cv.width = cv.width;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.lineCap  = 'round';
+  ctx.lineJoin = 'round';
+  if (cv.dataset.t === 'set') {
+    drawSetGrid(ctx, cv.width / dpr, cv.height / dpr);
+  }
+  stacks.set(cv, [ctx.getImageData(0, 0, cv.width, cv.height)]);
+  markDirty(cv);
+}
+
+function markDirty(cv) {
+  const w  = cv.closest('.cw');
+  if (!w) return;
+  const st = stacks.get(cv);
+  w.classList.toggle('dirty', st && st.length > 1);
+}
+
+function clearAll() {
+  if (!confirm('ล้างข้อมูลทั้งหมดในแบบฟอร์ม?')) return;
+  document.querySelectorAll('.cw canvas').forEach(clearCv);
+  document.querySelectorAll('#tb .rc').forEach(cb => {
+    cb.checked = false;
+    cb.closest('tr').classList.remove('rck');
+  });
+  lastCv = null;
+}
+
+// ================================================================
+//  DRAWING  (pointer events → Apple Pencil & touch)
+// ================================================================
+function applyStyle(ctx, pressure) {
+  if (S.tool === 'erase') {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.strokeStyle = 'rgba(0,0,0,1)';
+    ctx.fillStyle   = 'rgba(0,0,0,1)';
+    ctx.lineWidth   = S.size * 7;
+  } else {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = S.color;
+    ctx.fillStyle   = S.color;
+    // Pressure-sensitive line width (Apple Pencil reports 0..1)
+    ctx.lineWidth   = S.size * (0.5 + pressure * 1.4);
+  }
+}
+
+function attachDraw(cv) {
+  cv.addEventListener('pointerdown', e => {
+    // Only respond to pen or (optionally) touch
+    if (e.pointerType === 'touch' && !S.finger) return;
+    e.preventDefault();
+    cv.setPointerCapture(e.pointerId);
+
+    dCv    = cv;
+    dCtx   = getCtx(cv);
+    lastCv = cv;
+    drawing = true;
+
+    const r  = cv.getBoundingClientRect();
+    lx = e.clientX - r.left;
+    ly = e.clientY - r.top;
+
+    const pr = e.pressure > 0 ? e.pressure : 0.5;
+    applyStyle(dCtx, pr);
+
+    // Draw a dot on tap (before any movement)
+    dCtx.beginPath();
+    dCtx.arc(lx, ly, dCtx.lineWidth / 2, 0, Math.PI * 2);
+    dCtx.fill();
+  }, { passive: false });
+
+  cv.addEventListener('pointermove', e => {
+    if (!drawing || dCv !== cv) return;
+    e.preventDefault();
+
+    const r  = cv.getBoundingClientRect();
+    const x  = e.clientX - r.left;
+    const y  = e.clientY - r.top;
+    const pr = e.pressure > 0 ? e.pressure : 0.5;
+
+    applyStyle(dCtx, pr);
+    dCtx.beginPath();
+    dCtx.moveTo(lx, ly);
+    dCtx.lineTo(x, y);
+    dCtx.stroke();
+
+    lx = x;
+    ly = y;
+  }, { passive: false });
+
+  function endStroke() {
+    if (!drawing || dCv !== cv) return;
+    drawing = false;
+    dCv     = null;
+    saveUndo(cv);       // Save AFTER stroke completes → correct undo granularity
+    markDirty(cv);
+  }
+  cv.addEventListener('pointerup',     endStroke);
+  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('pointerleave',  endStroke);
+}
+
+// ================================================================
+//  BUILD TABLE
+// ================================================================
+let rowCount = 0;
+
+function mkCell(type) {
+  const w   = document.createElement('div');
+  w.className = 'cw';
+
+  const cv  = document.createElement('canvas');
+  cv.dataset.t = type;
+
+  const btn = document.createElement('button');
+  btn.className = 'cclr';
+  btn.textContent = '✕';
+  btn.title = 'ล้างช่องนี้';
+  btn.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    e.preventDefault();
+    clearCv(cv);
+  });
+
+  w.appendChild(cv);
+  w.appendChild(btn);
+  attachDraw(cv);
+  return w;
+}
+
+function addRow(idx) {
+  const tr  = document.createElement('tr');
+  tr.className = (idx % 2 === 0) ? 'ra' : 'rb';
+
+  // ✓ Checkbox
+  const tdc = document.createElement('td');
+  tdc.className = 'tdc';
+  const cb  = document.createElement('input');
+  cb.type   = 'checkbox';
+  cb.className = 'rc';
+  cb.addEventListener('change', () => tr.classList.toggle('rck', cb.checked));
+  tdc.appendChild(cb);
+  tr.appendChild(tdc);
+
+  // SET
+  const tdS = document.createElement('td');
+  tdS.className = 'tds';
+  tdS.appendChild(mkCell('set'));
+  tr.appendChild(tdS);
+
+  // Detail
+  const tdD = document.createElement('td');
+  tdD.className = 'tdd';
+  tdD.appendChild(mkCell('det'));
+  tr.appendChild(tdD);
+
+  // ก่อสร้าง | รื้อถอน | นำกลับมาใช้
+  ['val', 'val', 'val'].forEach(() => {
+    const td = document.createElement('td');
+    td.className = 'tdv';
+    td.appendChild(mkCell('val'));
+    tr.appendChild(td);
+  });
+
+  document.getElementById('tb').appendChild(tr);
+  rowCount++;
+}
+
+function addRows() {
+  const before = rowCount;
+  for (let i = 0; i < 10; i++) addRow(before + i);
+  // Observe new canvases
+  document.querySelectorAll('.cw canvas:not([data-observed])').forEach(c => {
+    c.dataset.observed = '1';
+    io.observe(c);
+  });
+}
+
+// Initial 40 rows
+(function build() {
+  for (let i = 0; i < 40; i++) addRow(i);
+})();
+
+// ================================================================
+//  LAZY CANVAS INIT (IntersectionObserver)
+// ================================================================
+const io = new IntersectionObserver(entries => {
+  entries.forEach(en => {
+    if (en.isIntersecting && en.target.dataset.ok !== '1') {
+      initCv(en.target);
+      io.unobserve(en.target);
+    }
+  });
+}, {
+  root: document.getElementById('tarea'),
+  rootMargin: '150px 0px',
+  threshold: 0.01
+});
+
+document.querySelectorAll('.cw canvas').forEach(c => {
+  c.dataset.observed = '1';
+  io.observe(c);
+});
+
+// Init canvases visible on first paint
+setTimeout(() => {
+  document.querySelectorAll('.cw canvas:not([data-ok="1"])').forEach(c => {
+    const r = c.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) initCv(c);
+  });
+}, 250);
+
+// ================================================================
+//  ORIENTATION / RESIZE
+// ================================================================
+let resizeT;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    document.querySelectorAll('.cw canvas[data-ok="1"]').forEach(cv => {
+      // Capture current drawing, resize canvas, redraw at new size
+      const dataUrl = cv.toDataURL();
+      const oldW = cv.width, oldH = cv.height;
+      const dpr  = window.devicePixelRatio || 2;
+      cv.dataset.ok = '';
+      initCv(cv);
+      if (oldW > 0 && oldH > 0) {
+        const img = new Image();
+        img.onload = () => {
+          const ctx = cv.getContext('2d');
+          ctx.drawImage(img, 0, 0, cv.width / dpr, cv.height / dpr);
+          saveUndo(cv);
+          markDirty(cv);
+        };
+        img.src = dataUrl;
+      }
+    });
+  }, 350);
+});
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => console.log("SW registered"))
+      .catch(e => console.warn("SW failed", e));
+  });
+}
+</script>
+</body>
+</html>
